@@ -59,7 +59,7 @@ final class ComplaintController
 
         return view('complaints.admin-index', [
             'statuses' => ComplaintStatus::cases(),
-            'districts' => District::query()->orderBy('name')->get(['id', 'name', 'is_active']),
+            'districts' => District::query()->orderBy('name')->get(['id', 'code', 'name', 'is_active']),
             'initialSearch' => is_string($request->query('q')) ? trim($request->query('q')) : '',
             'initialStatus' => $status?->value ?? '',
             'initialDistrict' => $districtId ? (string) $districtId : '',

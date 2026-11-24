@@ -72,12 +72,22 @@
                 </div>
                 <div class="filter-field">
                     <label for="dt-admin-district">Kecamatan</label>
-                    <select class="control" id="dt-admin-district" x-model="district" @change="applyFilter()">
-                        <option value="">Semua kecamatan</option>
-                        @foreach ($districts as $item)
-                            <option value="{{ $item->id }}">{{ $item->name }}{{ $item->is_active ? '' : ' (nonaktif)' }}</option>
-                        @endforeach
-                    </select>
+                    @php
+                        $districtOptions = $districts->map(fn ($item) => [
+                            'value' => (string) $item->id,
+                            'label' => $item->name . ($item->is_active ? '' : ' (nonaktif)'),
+                            'sub' => $item->code,
+                        ])->values()->all();
+                    @endphp
+                    <x-select2
+                        id="dt-admin-district"
+                        :options="$districtOptions"
+                        :value="$initialDistrict"
+                        placeholder="Semua kecamatan"
+                        search-placeholder="Cari nama atau kode kecamatan…"
+                        sync-expr="district"
+                        @select2-change="district = $event.detail.value; applyFilter()"
+                    />
                 </div>
                 <div class="filter-actions">
                     <button type="button" class="button button--secondary" x-show="hasActiveFilters" x-cloak @click="resetFilters()">Reset</button>

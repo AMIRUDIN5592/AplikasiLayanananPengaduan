@@ -124,12 +124,26 @@
                     @else
                         <form class="form-flow" action="{{ route('admin.complaints.action', [$complaint->reference, 'tugaskan']) }}" method="POST">
                             @csrf
-                            <x-field type="select" name="officer_id" label="Petugas Lapangan" required>
-                                <option value="">Pilih petugas</option>
-                                @foreach ($officers as $officer)
-                                    <option value="{{ $officer->id }}" @selected((string)old('officer_id') === (string)$officer->id)>{{ $officer->name }} ({{ $officer->username }})</option>
-                                @endforeach
-                            </x-field>
+                            @php
+                                $officerOptions = $officers->map(fn ($officer) => [
+                                    'value' => (string) $officer->id,
+                                    'label' => $officer->name,
+                                    'sub' => '@' . $officer->username,
+                                ])->values()->all();
+                            @endphp
+                            <div class="field">
+                                <label for="officer_id">Petugas Lapangan</label>
+                                <x-select2
+                                    id="officer_id"
+                                    name="officer_id"
+                                    :options="$officerOptions"
+                                    :value="old('officer_id', '')"
+                                    placeholder="Pilih petugas lapangan"
+                                    search-placeholder="Cari nama atau username petugas…"
+                                    :invalid="$errors->has('officer_id')"
+                                />
+                                @error('officer_id')<p class="field-error" role="alert">{{ $message }}</p>@enderror
+                            </div>
                             <button class="button button--primary button--full" type="submit">Simpan Penugasan</button>
                         </form>
                     @endif

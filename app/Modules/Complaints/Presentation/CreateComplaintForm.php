@@ -86,7 +86,7 @@ final class CreateComplaintForm extends Component
         Gate::authorize('create', Complaint::class);
 
         return view('livewire.create-complaint-form', [
-            'districts' => District::query()->active()->orderBy('name')->get(['id', 'name']),
+            'districts' => District::query()->active()->orderBy('name')->get(['id', 'code', 'name']),
         ]);
     }
 }

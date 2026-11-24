@@ -10,12 +10,29 @@
         </div>
         <div class="complaint-form-group">
             <h2 class="form-heading"><span class="form-step-badge">2</span>Lokasi Gangguan</h2>
-            <x-field type="select" name="districtId" label="Kecamatan" wire:model="districtId" required>
-                <option value="">Pilih kecamatan</option>
-                @foreach ($districts as $district)
-                    <option value="{{ $district->id }}">{{ $district->name }}</option>
-                @endforeach
-            </x-field>
+            <div class="field">
+                <label for="districtId">Kecamatan</label>
+                @php
+                    $districtOptions = $districts->map(fn ($district) => [
+                        'value' => (string) $district->id,
+                        'label' => $district->name,
+                        'sub' => $district->code,
+                    ])->values()->all();
+                @endphp
+                <div wire:ignore>
+                    <x-select2
+                        id="districtId"
+                        :options="$districtOptions"
+                        :value="$districtId"
+                        placeholder="Pilih kecamatan"
+                        search-placeholder="Cari nama atau kode kecamatan…"
+                        :invalid="$errors->has('districtId')"
+                        sync-expr="$wire.districtId"
+                        @select2-change="$wire.set('districtId', $event.detail.value)"
+                    />
+                </div>
+                @error('districtId')<p class="field-error" role="alert">{{ $message }}</p>@enderror
+            </div>
             <fieldset class="location-options">
                 <legend>Metode lokasi</legend>
                 <div class="location-choices">
