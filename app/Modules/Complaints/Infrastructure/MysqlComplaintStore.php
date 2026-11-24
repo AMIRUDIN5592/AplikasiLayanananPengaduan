@@ -25,7 +25,11 @@ final class MysqlComplaintStore implements ComplaintStore
 
     public function activeAccount(int $id, Role $role, bool $exclusive = false): bool
     {
-        $query = User::query()->whereKey($id)->where('role', $role->value)->where('is_active', true);
+        $roles = $role === Role::Admin
+            ? [Role::Admin->value, Role::SuperAdmin->value]
+            : [$role->value];
+
+        $query = User::query()->whereKey($id)->whereIn('role', $roles)->where('is_active', true);
 
         return ($exclusive ? $query->lockForUpdate() : $query->sharedLock())->first(['id']) !== null;
     }

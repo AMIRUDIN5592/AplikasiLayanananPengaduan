@@ -5,6 +5,7 @@
     @php
         $user = auth()->user();
         $roleSummary = match ($user->role) {
+            \App\Modules\Identity\Domain\Role::SuperAdmin => 'Memiliki akses penuh untuk mengelola akun pengguna, peran akses, serta seluruh operasional pengaduan.',
             \App\Modules\Identity\Domain\Role::Admin => 'Mengelola antrean pengaduan, verifikasi laporan, penugasan petugas, dan penutupan kasus.',
             \App\Modules\Identity\Domain\Role::FieldOfficer => 'Menerima penugasan lapangan, memeriksa lokasi gangguan, dan melaporkan hasil penanganan.',
             \App\Modules\Identity\Domain\Role::Customer => 'Mengirim laporan gangguan air baru serta memantau status dan riwayat penanganannya.',

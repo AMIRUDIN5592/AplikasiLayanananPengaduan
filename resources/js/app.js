@@ -1,6 +1,14 @@
 import { registerComplaintLocation } from './complaint-location';
+import { registerComplaintsDataTable } from './complaints-datatable';
+import { registerDistrictsDataTable } from './districts-datatable';
+import { registerUsersDataTable } from './users-datatable';
 
-document.addEventListener('alpine:init', registerComplaintLocation, { once: true });
+document.addEventListener('alpine:init', () => {
+    registerComplaintLocation();
+    registerUsersDataTable();
+    registerDistrictsDataTable();
+    registerComplaintsDataTable();
+}, { once: true });
 
 const viewport = window.visualViewport;
 

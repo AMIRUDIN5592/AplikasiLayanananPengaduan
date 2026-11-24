@@ -9,6 +9,7 @@ use App\Modules\Complaints\Infrastructure\Complaint;
 use App\Modules\Complaints\Infrastructure\ComplaintAssignment;
 use App\Modules\Districts\Infrastructure\District;
 use App\Modules\Identity\Domain\Role;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -17,28 +18,24 @@ final class ComplaintController
 {
     private const LIST_COLUMNS = ['id', 'reference', 'district_id', 'disturbance_type', 'status', 'created_at'];
 
+    private const COMPLAINT_SORT_COLUMNS = ['id', 'disturbance_type', 'status', 'created_at'];
+
     public function customerIndex(Request $request): View
     {
-        $userId = $request->user()->id;
-        $counts = Complaint::query()
-            ->where('customer_id', $userId)
-            ->selectRaw('status, count(*) as aggregate')
-            ->groupBy('status')
-            ->pluck('aggregate', 'status');
+        $initialPayload = $this->buildCustomerPayload($request);
 
         return view('complaints.customer-index', [
-            'complaints' => Complaint::query()
-                ->where('customer_id', $userId)
-                ->with('district:id,name')
-                ->orderByDesc('created_at')->orderByDesc('id')
-                ->paginate(15, self::LIST_COLUMNS),
-            'summary' => [
-                'total' => (int) $counts->sum(),
-                'waiting' => (int) ($counts[ComplaintStatus::Waiting->value] ?? 0),
-                'in_progress' => (int) ($counts[ComplaintStatus::InProgress->value] ?? 0),
-                'completed' => (int) ($counts[ComplaintStatus::Completed->value] ?? 0),
-            ],
+            'statuses' => ComplaintStatus::cases(),
+            'initialSearch' => is_string($request->query('q')) ? trim($request->query('q')) : '',
+            'initialStatus' => is_string($request->query('status')) && ComplaintStatus::tryFrom($request->query('status')) ? $request->query('status') : '',
+            'summary' => $initialPayload['summary'],
+            'initialPayload' => $initialPayload,
         ]);
+    }
+
+    public function customerData(Request $request): JsonResponse
+    {
+        return response()->json($this->buildCustomerPayload($request));
     }
 
     public function customerShow(Request $request, string $reference): View
@@ -55,36 +52,25 @@ final class ComplaintController
 
     public function adminIndex(Request $request): View
     {
+        $initialPayload = $this->buildAdminPayload($request);
         $requestedStatus = $request->query('status');
         $status = is_string($requestedStatus) ? ComplaintStatus::tryFrom($requestedStatus) : null;
         $districtId = filter_var($request->query('district'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
 
-        $complaints = Complaint::query()
-            ->with(['district:id,name', 'assignment.officer:id,name', 'assignment.report:id,assignment_id,reviewed_at'])
-            ->when($status, fn ($query) => $query->where('status', $status->value))
-            ->when($districtId, fn ($query) => $query->where('district_id', $districtId))
-            ->orderByDesc('created_at')->orderByDesc('id')
-            ->paginate(25, [...self::LIST_COLUMNS, 'verified_at'])
-            ->withQueryString();
-
-        $counts = Complaint::query()
-            ->selectRaw('status, count(*) as aggregate')
-            ->groupBy('status')
-            ->pluck('aggregate', 'status');
-
         return view('complaints.admin-index', [
-            'complaints' => $complaints,
             'statuses' => ComplaintStatus::cases(),
             'districts' => District::query()->orderBy('name')->get(['id', 'name', 'is_active']),
-            'status' => $status,
-            'districtId' => $districtId,
-            'summary' => [
-                'total' => (int) $counts->sum(),
-                'waiting' => (int) ($counts[ComplaintStatus::Waiting->value] ?? 0),
-                'in_progress' => (int) ($counts[ComplaintStatus::InProgress->value] ?? 0),
-                'completed' => (int) ($counts[ComplaintStatus::Completed->value] ?? 0),
-            ],
+            'initialSearch' => is_string($request->query('q')) ? trim($request->query('q')) : '',
+            'initialStatus' => $status?->value ?? '',
+            'initialDistrict' => $districtId ? (string) $districtId : '',
+            'summary' => $initialPayload['summary'],
+            'initialPayload' => $initialPayload,
         ]);
+    }
+
+    public function adminData(Request $request): JsonResponse
+    {
+        return response()->json($this->buildAdminPayload($request));
     }
 
     public function adminShow(string $reference): View
@@ -105,29 +91,20 @@ final class ComplaintController
     public function officerIndex(Request $request): View
     {
         $history = $request->query('tab') === 'riwayat';
+        $initialPayload = $this->buildOfficerPayload($request);
 
-        $officerId = $request->user()->id;
-        $assignments = ComplaintAssignment::query()
-            ->where('officer_id', $officerId)
-            ->whereHas('complaint', fn ($query) => $query->where('status', $history ? '=' : '!=', ComplaintStatus::Completed->value))
-            ->with(['complaint' => fn ($query) => $query->select([...self::LIST_COLUMNS, 'location'])->with('district:id,name')])
-            ->orderByDesc('assigned_at')->orderByDesc('id')
-            ->paginate(15)->withQueryString();
+        return view('complaints.officer-index', [
+            'history' => $history,
+            'initialTab' => $history ? 'riwayat' : 'aktif',
+            'initialSearch' => is_string($request->query('q')) ? trim($request->query('q')) : '',
+            'summary' => $initialPayload['summary'],
+            'initialPayload' => $initialPayload,
+        ]);
+    }
 
-        $counts = Complaint::query()
-            ->whereHas('assignment', fn ($query) => $query->where('officer_id', $officerId))
-            ->selectRaw('status, count(*) as aggregate')
-            ->groupBy('status')
-            ->pluck('aggregate', 'status');
-
-        $summary = [
-            'active' => (int) (($counts[ComplaintStatus::Waiting->value] ?? 0) + ($counts[ComplaintStatus::InProgress->value] ?? 0)),
-            'waiting' => (int) ($counts[ComplaintStatus::Waiting->value] ?? 0),
-            'in_progress' => (int) ($counts[ComplaintStatus::InProgress->value] ?? 0),
-            'completed' => (int) ($counts[ComplaintStatus::Completed->value] ?? 0),
-        ];
-
-        return view('complaints.officer-index', compact('assignments', 'history', 'summary'));
+    public function officerData(Request $request): JsonResponse
+    {
+        return response()->json($this->buildOfficerPayload($request));
     }
 
     public function officerShow(Request $request, string $reference): View
@@ -139,5 +116,246 @@ final class ComplaintController
         Gate::authorize('handle', $complaint);
 
         return view('complaints.officer-show', compact('complaint'));
+    }
+
+    /** @return array<string, mixed> */
+    private function buildCustomerPayload(Request $request): array
+    {
+        $userId = $request->user()->id;
+        $draw = max(1, (int) $request->query('draw', 1));
+        $start = max(0, (int) $request->query('start', 0));
+        $requestedLength = (int) $request->query('length', 10);
+        $length = in_array($requestedLength, [10, 20, 50, 100], true) ? $requestedLength : 10;
+
+        $search = trim((string) ($request->query('search') ?? $request->query('q') ?? ''));
+        $requestedStatus = $request->query('status');
+        $status = is_string($requestedStatus) ? ComplaintStatus::tryFrom($requestedStatus) : null;
+
+        $requestedSortBy = (string) $request->query('sort_by', 'created_at');
+        $sortBy = in_array($requestedSortBy, self::COMPLAINT_SORT_COLUMNS, true) ? $requestedSortBy : 'created_at';
+        $sortDir = strtolower((string) $request->query('sort_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        $baseQuery = Complaint::query()->where('customer_id', $userId);
+        $recordsTotal = (clone $baseQuery)->count();
+
+        $filteredQuery = (clone $baseQuery)
+            ->when($search !== '', function ($query) use ($search) {
+                $like = '%'.addcslashes($search, '%_\\').'%';
+                $query->where(fn ($sub) => $sub
+                    ->where('disturbance_type', 'like', $like)
+                    ->orWhere('reference', 'like', $like)
+                    ->orWhere('location', 'like', $like));
+            })
+            ->when($status, fn ($query) => $query->where('status', $status->value));
+
+        $recordsFiltered = (clone $filteredQuery)->count();
+
+        $rows = $filteredQuery
+            ->with('district:id,name')
+            ->orderBy($sortBy, $sortDir)
+            ->orderByDesc('id')
+            ->offset($start)
+            ->limit($length)
+            ->get([...self::LIST_COLUMNS, 'location']);
+
+        $counts = (clone $baseQuery)
+            ->selectRaw('status, count(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        return [
+            'draw' => $draw,
+            'recordsTotal' => $recordsTotal,
+            'recordsFiltered' => $recordsFiltered,
+            'summary' => [
+                'total' => (int) $counts->sum(),
+                'waiting' => (int) ($counts[ComplaintStatus::Waiting->value] ?? 0),
+                'in_progress' => (int) ($counts[ComplaintStatus::InProgress->value] ?? 0),
+                'completed' => (int) ($counts[ComplaintStatus::Completed->value] ?? 0),
+            ],
+            'data' => $rows->map(fn (Complaint $complaint): array => [
+                'id' => $complaint->id,
+                'reference' => $complaint->reference,
+                'disturbance_type' => $complaint->disturbance_type,
+                'location' => $complaint->location,
+                'district_name' => $complaint->district->name,
+                'status' => $complaint->status->value,
+                'status_label' => $complaint->status->label(),
+                'created_at' => $this->formatDate($complaint->created_at),
+                'show_url' => route('customer.complaints.show', $complaint->reference),
+            ])->all(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function buildAdminPayload(Request $request): array
+    {
+        $draw = max(1, (int) $request->query('draw', 1));
+        $start = max(0, (int) $request->query('start', 0));
+        $requestedLength = (int) $request->query('length', 10);
+        $length = in_array($requestedLength, [10, 20, 50, 100], true) ? $requestedLength : 10;
+
+        $search = trim((string) ($request->query('search') ?? $request->query('q') ?? ''));
+        $requestedStatus = $request->query('status');
+        $status = is_string($requestedStatus) ? ComplaintStatus::tryFrom($requestedStatus) : null;
+        $districtId = filter_var($request->query('district'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
+
+        $requestedSortBy = (string) $request->query('sort_by', 'created_at');
+        $sortBy = in_array($requestedSortBy, self::COMPLAINT_SORT_COLUMNS, true) ? $requestedSortBy : 'created_at';
+        $sortDir = strtolower((string) $request->query('sort_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        $recordsTotal = Complaint::query()->count();
+
+        $filteredQuery = Complaint::query()
+            ->when($search !== '', function ($query) use ($search) {
+                $like = '%'.addcslashes($search, '%_\\').'%';
+                $query->where(fn ($sub) => $sub
+                    ->where('disturbance_type', 'like', $like)
+                    ->orWhere('reference', 'like', $like)
+                    ->orWhere('location', 'like', $like));
+            })
+            ->when($status, fn ($query) => $query->where('status', $status->value))
+            ->when($districtId, fn ($query) => $query->where('district_id', $districtId));
+
+        $recordsFiltered = (clone $filteredQuery)->count();
+
+        $rows = $filteredQuery
+            ->with(['district:id,name', 'assignment.officer:id,name', 'assignment.report:id,assignment_id,reviewed_at'])
+            ->orderBy($sortBy, $sortDir)
+            ->orderByDesc('id')
+            ->offset($start)
+            ->limit($length)
+            ->get([...self::LIST_COLUMNS, 'verified_at']);
+
+        $counts = Complaint::query()
+            ->selectRaw('status, count(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        return [
+            'draw' => $draw,
+            'recordsTotal' => $recordsTotal,
+            'recordsFiltered' => $recordsFiltered,
+            'summary' => [
+                'total' => (int) $counts->sum(),
+                'waiting' => (int) ($counts[ComplaintStatus::Waiting->value] ?? 0),
+                'in_progress' => (int) ($counts[ComplaintStatus::InProgress->value] ?? 0),
+                'completed' => (int) ($counts[ComplaintStatus::Completed->value] ?? 0),
+            ],
+            'data' => $rows->map(function (Complaint $complaint): array {
+                $stage = $complaint->workflowState()->stage();
+                $actionLabel = match ($stage) {
+                    ComplaintStage::New => 'Verifikasi',
+                    ComplaintStage::Verified => 'Tugaskan',
+                    ComplaintStage::Assigned => 'Mulai Proses',
+                    ComplaintStage::AwaitingReview => 'Periksa Hasil',
+                    ComplaintStage::Reviewed => 'Selesaikan',
+                    default => 'Detail',
+                };
+
+                return [
+                    'id' => $complaint->id,
+                    'reference' => $complaint->reference,
+                    'disturbance_type' => $complaint->disturbance_type,
+                    'district_name' => $complaint->district->name,
+                    'district_edit_url' => route('admin.districts.edit', $complaint->district_id),
+                    'status' => $complaint->status->value,
+                    'status_label' => $complaint->status->label(),
+                    'stage_label' => $stage->label(),
+                    'officer_name' => $complaint->assignment?->officer?->name ?? '—',
+                    'created_at' => $this->formatDate($complaint->created_at),
+                    'show_url' => route('admin.complaints.show', $complaint->reference),
+                    'action_label' => $actionLabel,
+                    'is_primary_action' => in_array($stage, [
+                        ComplaintStage::New,
+                        ComplaintStage::Verified,
+                        ComplaintStage::Assigned,
+                        ComplaintStage::AwaitingReview,
+                        ComplaintStage::Reviewed,
+                    ], true),
+                ];
+            })->all(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function buildOfficerPayload(Request $request): array
+    {
+        $officerId = $request->user()->id;
+        $history = $request->query('tab') === 'riwayat';
+        $draw = max(1, (int) $request->query('draw', 1));
+        $start = max(0, (int) $request->query('start', 0));
+        $requestedLength = (int) $request->query('length', 10);
+        $length = in_array($requestedLength, [10, 20, 50, 100], true) ? $requestedLength : 10;
+
+        $search = trim((string) ($request->query('search') ?? $request->query('q') ?? ''));
+        $sortDir = strtolower((string) $request->query('sort_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        $baseQuery = ComplaintAssignment::query()
+            ->where('officer_id', $officerId)
+            ->whereHas('complaint', fn ($query) => $query->where('status', $history ? '=' : '!=', ComplaintStatus::Completed->value));
+
+        $recordsTotal = (clone $baseQuery)->count();
+
+        $filteredQuery = (clone $baseQuery)
+            ->when($search !== '', function ($query) use ($search) {
+                $like = '%'.addcslashes($search, '%_\\').'%';
+                $query->whereHas('complaint', fn ($sub) => $sub
+                    ->where('location', 'like', $like)
+                    ->orWhere('disturbance_type', 'like', $like)
+                    ->orWhere('reference', 'like', $like));
+            });
+
+        $recordsFiltered = (clone $filteredQuery)->count();
+
+        $rows = $filteredQuery
+            ->with(['complaint' => fn ($query) => $query->select([...self::LIST_COLUMNS, 'location'])->with('district:id,name')])
+            ->orderBy('assigned_at', $sortDir)
+            ->orderByDesc('id')
+            ->offset($start)
+            ->limit($length)
+            ->get();
+
+        $counts = Complaint::query()
+            ->whereHas('assignment', fn ($query) => $query->where('officer_id', $officerId))
+            ->selectRaw('status, count(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        return [
+            'draw' => $draw,
+            'recordsTotal' => $recordsTotal,
+            'recordsFiltered' => $recordsFiltered,
+            'summary' => [
+                'active' => (int) (($counts[ComplaintStatus::Waiting->value] ?? 0) + ($counts[ComplaintStatus::InProgress->value] ?? 0)),
+                'waiting' => (int) ($counts[ComplaintStatus::Waiting->value] ?? 0),
+                'in_progress' => (int) ($counts[ComplaintStatus::InProgress->value] ?? 0),
+                'completed' => (int) ($counts[ComplaintStatus::Completed->value] ?? 0),
+            ],
+            'data' => $rows->map(function (ComplaintAssignment $assignment): array {
+                $complaint = $assignment->complaint;
+
+                return [
+                    'id' => $assignment->id,
+                    'reference' => $complaint->reference,
+                    'location' => $complaint->location,
+                    'disturbance_type' => $complaint->disturbance_type,
+                    'district_name' => $complaint->district->name,
+                    'status' => $complaint->status->value,
+                    'status_label' => $complaint->status->label(),
+                    'assigned_at' => $this->formatDate($assignment->assigned_at),
+                    'show_url' => route('officer.tasks.show', $complaint->reference),
+                ];
+            })->all(),
+        ];
+    }
+
+    private function formatDate($value): string
+    {
+        if (! $value) {
+            return '—';
+        }
+
+        return $value->copy()->timezone(config('app.service_timezone', 'Asia/Jakarta'))->translatedFormat('d M Y');
     }
 }

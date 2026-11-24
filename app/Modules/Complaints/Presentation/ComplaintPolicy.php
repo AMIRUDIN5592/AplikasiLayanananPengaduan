@@ -17,7 +17,7 @@ final class ComplaintPolicy
     public function view(User $user, Complaint $complaint): Response
     {
         $allowed = $user->is_active && match ($user->role) {
-            Role::Admin => true,
+            Role::Admin, Role::SuperAdmin => true,
             Role::Customer => $complaint->customer_id === $user->id,
             Role::FieldOfficer => $complaint->assignment?->officer_id === $user->id,
         };
@@ -27,7 +27,7 @@ final class ComplaintPolicy
 
     public function manage(User $user, Complaint $complaint): bool
     {
-        return $user->is_active && $user->role === Role::Admin;
+        return $user->is_active && $user->role->isAdminLike();
     }
 
     public function handle(User $user, Complaint $complaint): Response

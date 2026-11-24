@@ -5,26 +5,87 @@
 @section('title', 'Detail Pengaduan')
 @section('content')
     <a class="back-link" href="{{ route('admin.complaints.index') }}"><x-icon name="back" :size="18" />Antrean Pengaduan</a>
-    <header class="page-heading page-heading--actions">
-        <div>
+    <header class="page-hero page-hero--compact">
+        <div class="page-hero-copy">
+            <span class="hero-eyebrow">Detail Pengaduan</span>
             <h1>{{ $complaint->disturbance_type }}</h1>
             <p class="reference">Nomor Pengaduan {{ $complaint->reference }}</p>
         </div>
-        <x-status :status="$complaint->status" />
+        <div class="page-hero-actions">
+            <x-status :status="$complaint->status" />
+        </div>
     </header>
+    @php
+        $stageRank = match ($stage) {
+            ComplaintStage::New => 1,
+            ComplaintStage::Verified => 2,
+            ComplaintStage::Assigned => 3,
+            ComplaintStage::InProgress => 4,
+            ComplaintStage::AwaitingReview => 5,
+            ComplaintStage::Reviewed => 6,
+            ComplaintStage::Completed => 7,
+        };
+        $workflowSteps = [
+            [1, 'Verifikasi', 'Periksa laporan masuk'],
+            [2, 'Penugasan', 'Tentukan petugas lapangan'],
+            [3, 'Status Diproses', 'Mulai penanganan'],
+            [5, 'Periksa Hasil', 'Review laporan petugas'],
+            [6, 'Status Selesai', 'Tutup pengaduan'],
+        ];
+    @endphp
+    <ol class="workflow-stepper" aria-label="Tahapan penanganan pengaduan">
+        @foreach ($workflowSteps as [$stepRank, $stepTitle, $stepDesc])
+            @php
+                $isDone = $stageRank > $stepRank || ($stageRank === 7);
+                $isCurrent = !$isDone && ($stageRank === $stepRank || ($stepRank === 3 && $stageRank === 4));
+            @endphp
+            <li @class(['workflow-step', 'is-done' => $isDone, 'is-current' => $isCurrent])>
+                <span class="workflow-step-dot" aria-hidden="true">
+                    @if ($isDone)
+                        <x-icon name="check" :size="14" />
+                    @else
+                        {{ $loop->iteration }}
+                    @endif
+                </span>
+                <div class="workflow-step-body">
+                    <strong>{{ $stepTitle }}</strong>
+                    <span class="workflow-step-desc">{{ $stepDesc }}</span>
+                </div>
+            </li>
+        @endforeach
+    </ol>
     <div class="detail-grid">
         <div class="stack">
             <section class="section-panel" aria-labelledby="incoming-details">
                 <h2 id="incoming-details">Detail Pengaduan</h2>
-                <dl class="details-list">
-                    <div><dt>Pelapor</dt><dd>{{ $complaint->customer->name }} <span class="muted">({{ $complaint->customer->username }})</span></dd></div>
-                    <div><dt>Kecamatan</dt><dd>{{ $complaint->district->name }}</dd></div>
-                    <div>
-                <dt>Lokasi</dt>
-                <dd>{{ $complaint->location }}<x-device-location :coordinates="$complaint->coordinates()" /></dd>
-            </div>
-                    <div><dt>Deskripsi</dt><dd class="multiline">{{ $complaint->description }}</dd></div>
+                <dl class="detail-meta-grid">
+                    <div class="detail-meta-tile">
+                        <dt>Pelapor</dt>
+                        <dd>{{ $complaint->customer->name }} <span class="muted">({{ '@' . $complaint->customer->username }})</span></dd>
+                    </div>
+                    <div class="detail-meta-tile">
+                        <dt>Kecamatan</dt>
+                        <dd>
+                            <a class="district-link" href="{{ route('admin.districts.edit', $complaint->district_id) }}" title="Kelola master kecamatan">
+                                <x-icon name="pin" :size="15" />
+                                <span>{{ $complaint->district->name }}</span>
+                            </a>
+                        </dd>
+                    </div>
+                    <div class="detail-meta-tile">
+                        <dt>Tanggal Masuk</dt>
+                        <dd><x-time :value="$complaint->created_at" :with-time="true" /></dd>
+                    </div>
+                    <div class="detail-meta-tile">
+                        <dt>Lokasi</dt>
+                        <dd>{{ $complaint->location }}</dd>
+                    </div>
                 </dl>
+                <x-device-location :coordinates="$complaint->coordinates()" />
+                <div class="detail-description-box">
+                    <span class="detail-box-label">Deskripsi Gangguan</span>
+                    <p class="multiline">{{ $complaint->description }}</p>
+                </div>
             </section>
             @if ($report = $complaint->assignment?->report)
                 <section class="section-panel" aria-labelledby="admin-result">
@@ -51,9 +112,10 @@
             @error('version')<div class="message message--notice" role="alert">{{ $message }}</div>@enderror
             @switch($stage)
                 @case(ComplaintStage::New)
-                    <form action="{{ route('admin.complaints.action', [$complaint->reference, 'verifikasi']) }}" method="POST">
+                    <form class="form-flow" action="{{ route('admin.complaints.action', [$complaint->reference, 'verifikasi']) }}" method="POST">
                         @csrf
-                        <button class="button button--primary" type="submit">Verifikasi</button>
+                        <p class="muted">Periksa detail pengaduan lalu verifikasi agar dapat ditugaskan ke petugas lapangan.</p>
+                        <button class="button button--primary button--full" type="submit">Verifikasi Laporan</button>
                     </form>
                     @break
                 @case(ComplaintStage::Verified)
@@ -68,38 +130,39 @@
                                     <option value="{{ $officer->id }}" @selected((string)old('officer_id') === (string)$officer->id)>{{ $officer->name }} ({{ $officer->username }})</option>
                                 @endforeach
                             </x-field>
-                            <button class="button button--primary" type="submit">Tugaskan Petugas</button>
+                            <button class="button button--primary button--full" type="submit">Simpan Penugasan</button>
                         </form>
                     @endif
                     @break
                 @case(ComplaintStage::Assigned)
                     @if ($complaint->assignment->officer->is_active)
-                        <form action="{{ route('admin.complaints.action', [$complaint->reference, 'mulai']) }}" method="POST">
+                        <form class="form-flow" action="{{ route('admin.complaints.action', [$complaint->reference, 'mulai']) }}" method="POST">
                             @csrf
-                            <button class="button button--primary" type="submit">Mulai Proses</button>
+                            <p class="muted">Ubah status pengaduan menjadi <strong>Diproses</strong> agar petugas lapangan dapat mulai mengisi laporan hasil penanganan.</p>
+                            <button class="button button--primary button--full" type="submit">Ubah Status ke Diproses</button>
                         </form>
                     @else
                         <p class="muted">Petugas yang ditugaskan sedang tidak aktif. Hubungi pengelola layanan.</p>
                     @endif
                     @break
                 @case(ComplaintStage::InProgress)
-                    <p class="muted">Menunggu laporan hasil penanganan dari petugas.</p>
+                    <p class="muted">Status saat ini <strong>Diproses</strong>. Menunggu laporan tindakan dan hasil penanganan dari petugas lapangan.</p>
                     @break
                 @case(ComplaintStage::AwaitingReview)
                     <form class="form-flow" action="{{ route('admin.complaints.action', [$complaint->reference, 'periksa']) }}" method="POST">
                         @csrf
                         <input type="hidden" name="version" value="{{ $report->version }}">
-                        <p class="muted">Baca tindakan dan hasil pekerjaan sebelum mencatat pemeriksaan.</p>
-                        <button class="button button--primary" type="submit">Catat Pemeriksaan</button>
+                        <p class="muted">Baca tindakan dan hasil pekerjaan petugas sebelum mencatat pemeriksaan.</p>
+                        <button class="button button--primary button--full" type="submit">Catat Pemeriksaan</button>
                     </form>
                     @break
                 @case(ComplaintStage::Reviewed)
-                    <details class="confirmation">
-                        <summary class="button button--primary">Tandai Selesai</summary>
-                        <p>Konfirmasi untuk menutup pengaduan ini dan menampilkan status Selesai kepada pelanggan.</p>
+                    <details class="confirmation" open>
+                        <summary class="button button--primary button--full">Ubah Status ke Selesai</summary>
+                        <p>Konfirmasi untuk menutup pengaduan ini dan menampilkan status <strong>Selesai</strong> kepada pelanggan.</p>
                         <form action="{{ route('admin.complaints.action', [$complaint->reference, 'selesaikan']) }}" method="POST">
                             @csrf
-                            <button class="button button--secondary" type="submit">Konfirmasi Selesai</button>
+                            <button class="button button--secondary button--full" type="submit">Konfirmasi Selesai</button>
                         </form>
                     </details>
                     @break

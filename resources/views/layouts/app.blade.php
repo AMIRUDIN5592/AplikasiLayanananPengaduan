@@ -23,6 +23,14 @@
                 ['Antrean', 'Antrean Pengaduan', 'list', route('admin.complaints.index'), request()->routeIs('admin.complaints.*') && !in_array($adminStatus, ['waiting', 'in_progress'], true)],
                 ['Menunggu', 'Perlu Tindakan', 'history', route('admin.complaints.index', ['status' => 'waiting']), $adminStatus === 'waiting'],
                 ['Diproses', 'Sedang Diproses', 'target', route('admin.complaints.index', ['status' => 'in_progress']), $adminStatus === 'in_progress'],
+                ['Wilayah', 'Master Kecamatan', 'pin', route('admin.districts.index'), request()->routeIs('admin.districts.*')],
+            ],
+            Role::SuperAdmin => [
+                ['Antrean', 'Antrean Pengaduan', 'list', route('admin.complaints.index'), request()->routeIs('admin.complaints.*') && !in_array($adminStatus, ['waiting', 'in_progress'], true)],
+                ['Menunggu', 'Perlu Tindakan', 'history', route('admin.complaints.index', ['status' => 'waiting']), $adminStatus === 'waiting'],
+                ['Diproses', 'Sedang Diproses', 'target', route('admin.complaints.index', ['status' => 'in_progress']), $adminStatus === 'in_progress'],
+                ['Wilayah', 'Master Kecamatan', 'pin', route('admin.districts.index'), request()->routeIs('admin.districts.*')],
+                ['Pengguna', 'Manajemen Pengguna', 'users', route('superadmin.users.index'), request()->routeIs('superadmin.users.*')],
             ],
         };
         $accountActive = request()->routeIs('account');
@@ -30,6 +38,7 @@
             Role::Customer => ['Layanan Pelanggan', 'Pantau progres laporan gangguan air Anda secara langsung dari pengajuan hingga selesai.'],
             Role::FieldOfficer => ['Panduan Petugas', 'Pastikan lokasi sesuai dan catat tindakan penanganan segera setelah pekerjaan selesai.'],
             Role::Admin => ['Pusat Kendali', 'Verifikasi laporan masuk, tugaskan petugas, dan pastikan setiap penanganan tuntas.'],
+            Role::SuperAdmin => ['Super Admin', 'Kelola seluruh akun pengguna, peran akses, serta awasi operasional pengaduan.'],
         };
     @endphp
     <aside class="sidebar">
