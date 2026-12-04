@@ -17,9 +17,13 @@ final class OfficerPostDelegationWorkflowTest extends MysqlTestCase
     {
         $customer = $this->user(Role::Customer);
         $admin = $this->user(Role::Admin);
-        $officer = $this->user(Role::FieldOfficer);
-        $otherOfficer = $this->user(Role::FieldOfficer);
         $district = $this->district();
+        $otherDistrict = $this->district();
+        $officer = $this->user(Role::FieldOfficer, $district->id);
+        $officer->update(['name' => 'Petugas Kecamatan Cocok']);
+        $otherDistrictOfficer = $this->user(Role::FieldOfficer, $otherDistrict->id);
+        $otherDistrictOfficer->update(['name' => 'Petugas Kecamatan Lain']);
+        $otherOfficer = $this->user(Role::FieldOfficer, $district->id);
 
         $workflow = app(ComplaintWorkflow::class);
         $reference = $workflow->submitComplaint(
@@ -33,6 +37,17 @@ final class OfficerPostDelegationWorkflowTest extends MysqlTestCase
         $complaint = Complaint::query()->where('reference', $reference)->sole();
 
         $workflow->verifyComplaint($complaint->id, $admin->id);
+
+        $this->actingAs($admin)
+            ->get(route('admin.complaints.show', $reference))
+            ->assertOk()
+            ->assertSee('Petugas Kecamatan Cocok')
+            ->assertDontSee('Petugas Kecamatan Lain');
+
+        $this->actingAs($admin)
+            ->post(route('admin.complaints.action', [$reference, 'tugaskan']), ['officer_id' => $otherDistrictOfficer->id])
+            ->assertSessionHasErrors('officer_id');
+
         $workflow->assignOfficer($complaint->id, $admin->id, $officer->id);
 
         $this->actingAs($otherOfficer)

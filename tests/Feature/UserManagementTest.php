@@ -12,6 +12,7 @@ final class UserManagementTest extends MysqlTestCase
     public function test_super_admin_can_create_update_filter_and_toggle_users(): void
     {
         $superAdmin = $this->user(Role::SuperAdmin);
+        $district = $this->district();
 
         $this->actingAs($superAdmin)
             ->get(route('superadmin.users.index'))
@@ -20,9 +21,20 @@ final class UserManagementTest extends MysqlTestCase
 
         $this->actingAs($superAdmin)
             ->post(route('superadmin.users.store'), [
+                'name' => 'Petugas Tanpa Kecamatan',
+                'username' => 'petugas.tanpa.kec',
+                'role' => Role::FieldOfficer->value,
+                'password' => '123456',
+                'is_active' => '1',
+            ])
+            ->assertSessionHasErrors('district_id');
+
+        $this->actingAs($superAdmin)
+            ->post(route('superadmin.users.store'), [
                 'name' => 'Petugas Baru',
                 'username' => '  Petugas.Baru  ',
                 'role' => Role::FieldOfficer->value,
+                'district_id' => $district->id,
                 'password' => '123456',
                 'is_active' => '1',
             ])
@@ -30,6 +42,7 @@ final class UserManagementTest extends MysqlTestCase
 
         $managed = User::query()->where('username', 'petugas.baru')->sole();
         self::assertSame(Role::FieldOfficer, $managed->role);
+        self::assertSame($district->id, $managed->district_id);
         self::assertTrue($managed->is_active);
         self::assertTrue(Hash::check('123456', $managed->password));
 
@@ -46,7 +59,8 @@ final class UserManagementTest extends MysqlTestCase
             ->assertOk()
             ->assertJsonPath('draw', 2)
             ->assertJsonPath('recordsFiltered', 1)
-            ->assertJsonPath('data.0.username', 'petugas.baru');
+            ->assertJsonPath('data.0.username', 'petugas.baru')
+            ->assertJsonPath('data.0.district_name', $district->name);
 
         $this->actingAs($superAdmin)
             ->put(route('superadmin.users.update', $managed), [
@@ -111,8 +125,8 @@ final class UserManagementTest extends MysqlTestCase
     {
         $superAdmin = $this->user(Role::SuperAdmin);
         $customer = $this->user(Role::Customer);
-        $officer = $this->user(Role::FieldOfficer);
         $district = $this->district();
+        $officer = $this->user(Role::FieldOfficer, $district->id);
 
         $workflow = app(\App\Modules\Complaints\Application\ComplaintWorkflow::class);
         $reference = $workflow->submitComplaint($customer->id, $district->id, 'Pipa bocor', 'Jl. Merdeka 1', 'Air mengalir deras.', (string) \Illuminate\Support\Str::uuid());

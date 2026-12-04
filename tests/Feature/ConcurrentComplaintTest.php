@@ -44,7 +44,7 @@ final class ConcurrentComplaintTest extends MysqlTestCase
         $complaint = Complaint::query()->where('customer_id', $customerId)->sole();
         $id = $complaint->id;
         $adminId = $this->user(Role::Admin)->id;
-        $officerId = $this->user(Role::FieldOfficer)->id;
+        $officerId = $this->user(Role::FieldOfficer, $districtId)->id;
         app(ComplaintWorkflow::class)->verifyComplaint($id, $adminId);
 
         $assign = static function () use ($id, $adminId, $officerId): string {

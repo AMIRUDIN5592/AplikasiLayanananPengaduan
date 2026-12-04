@@ -13,6 +13,7 @@ final readonly class ComplaintState
         public ?int $reportId,
         public ?int $reportVersion,
         public bool $reviewed,
+        public ?int $districtId = null,
     ) {}
 
     public function stage(): ComplaintStage

@@ -50,6 +50,12 @@
                     <dt>Peran Akses</dt>
                     <dd>{{ $user->role->label() }}</dd>
                 </div>
+                @if (in_array($user->role, [\App\Modules\Identity\Domain\Role::FieldOfficer, \App\Modules\Identity\Domain\Role::Customer], true) || $user->district_id)
+                    <div class="account-meta-tile">
+                        <dt>Wilayah Kecamatan</dt>
+                        <dd>{{ $user->district?->name ?? 'Belum ditetapkan' }}</dd>
+                    </div>
+                @endif
                 <div class="account-meta-tile">
                     <dt>Terdaftar Sejak</dt>
                     <dd>{{ $user->created_at ? $user->created_at->translatedFormat('d M Y') : '—' }}</dd>

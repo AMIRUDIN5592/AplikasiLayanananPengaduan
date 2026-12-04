@@ -23,7 +23,7 @@ final class ComplaintWorkflowTest extends MysqlTestCase
         $customer = $this->user();
         $district = $this->district();
         $admin = $this->user(Role::Admin);
-        $officer = $this->user(Role::FieldOfficer);
+        $officer = $this->user(Role::FieldOfficer, $district->id);
 
         $this->actingAs($customer)->get(route('customer.complaints.create'))->assertOk();
         $form = Livewire::test(CreateComplaintForm::class)
@@ -91,8 +91,8 @@ final class ComplaintWorkflowTest extends MysqlTestCase
         $district = $this->district();
         $inactiveDistrict = $this->district(false);
         $admin = $this->user(Role::Admin);
-        $officer = $this->user(Role::FieldOfficer);
-        $otherOfficer = $this->user(Role::FieldOfficer);
+        $officer = $this->user(Role::FieldOfficer, $district->id);
+        $otherOfficer = $this->user(Role::FieldOfficer, $district->id);
 
         $this->actingAs($customer);
         Livewire::test(CreateComplaintForm::class)->call('save')
@@ -138,7 +138,7 @@ final class ComplaintWorkflowTest extends MysqlTestCase
         $customer = $this->user();
         $district = $this->district();
         $admin = $this->user(Role::Admin);
-        $officer = $this->user(Role::FieldOfficer);
+        $officer = $this->user(Role::FieldOfficer, $district->id);
         $workflow = app(ComplaintWorkflow::class);
         $reference = $workflow->submitComplaint($customer->id, $district->id, 'Air keruh', 'Lokasi', 'Uji.', (string) Str::uuid());
         $complaint = Complaint::query()->where('reference', $reference)->sole();
@@ -167,8 +167,8 @@ final class ComplaintWorkflowTest extends MysqlTestCase
         $customer = $this->user();
         $district = $this->district();
         $admin = $this->user(Role::Admin);
-        $officer = $this->user(Role::FieldOfficer);
-        $otherOfficer = $this->user(Role::FieldOfficer);
+        $officer = $this->user(Role::FieldOfficer, $district->id);
+        $otherOfficer = $this->user(Role::FieldOfficer, $district->id);
         $this->actingAs($customer);
 
         $form = Livewire::test(CreateComplaintForm::class)

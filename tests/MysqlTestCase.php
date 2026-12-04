@@ -35,13 +35,14 @@ abstract class MysqlTestCase extends TestCase
         }
     }
 
-    protected function user(Role $role = Role::Customer): User
+    protected function user(Role $role = Role::Customer, ?int $districtId = null): User
     {
         return User::create([
             'name' => 'Akun Uji '.$role->label(),
             'username' => strtolower((string) Str::ulid()),
             'password' => 'Password-Uji-123',
             'role' => $role,
+            'district_id' => $districtId,
             'is_active' => true,
         ]);
     }

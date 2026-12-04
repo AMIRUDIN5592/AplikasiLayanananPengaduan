@@ -5,6 +5,7 @@ use App\Modules\Complaints\Presentation\ComplaintController;
 use App\Modules\Complaints\Presentation\OfficerActionsController;
 use App\Modules\Districts\Presentation\DistrictController;
 use App\Modules\Identity\Presentation\AuthController;
+use App\Modules\Identity\Presentation\OfficerManagementController;
 use App\Modules\Identity\Presentation\UserManagementController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -14,7 +15,7 @@ Route::get('/', fn (Request $request) => to_route($request->user()?->role->home(
 Route::middleware('guest')->group(function () {
     Route::view('masuk', 'auth.login')->name('login');
     Route::post('masuk', [AuthController::class, 'login'])->middleware('throttle:login')->name('login.store');
-    Route::view('daftar', 'auth.register')->name('register');
+    Route::get('daftar', [AuthController::class, 'showRegister'])->name('register');
     Route::post('daftar', [AuthController::class, 'register'])->middleware('throttle:register')->name('register.store');
 });
 
@@ -46,6 +47,16 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('{district}/ubah', [DistrictController::class, 'edit'])->whereNumber('district')->name('edit');
         Route::put('{district}', [DistrictController::class, 'update'])->whereNumber('district')->name('update');
         Route::post('{district}/status', [DistrictController::class, 'toggleStatus'])->whereNumber('district')->name('toggle-status');
+    });
+
+    Route::middleware('role:admin,super_admin')->prefix('admin/petugas')->name('admin.officers.')->group(function () {
+        Route::get('/', [OfficerManagementController::class, 'index'])->name('index');
+        Route::get('data', [OfficerManagementController::class, 'data'])->name('data');
+        Route::get('buat', [OfficerManagementController::class, 'create'])->name('create');
+        Route::post('/', [OfficerManagementController::class, 'store'])->name('store');
+        Route::get('{user}/ubah', [OfficerManagementController::class, 'edit'])->whereNumber('user')->name('edit');
+        Route::put('{user}', [OfficerManagementController::class, 'update'])->whereNumber('user')->name('update');
+        Route::post('{user}/status', [OfficerManagementController::class, 'toggleStatus'])->whereNumber('user')->name('toggle-status');
     });
 
     Route::middleware('role:super_admin')->prefix('superadmin/pengguna')->name('superadmin.users.')->group(function () {

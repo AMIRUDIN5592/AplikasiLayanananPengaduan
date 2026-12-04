@@ -23,13 +23,17 @@ final class MysqlComplaintStore implements ComplaintStore
         return DB::transaction($operation, attempts: 3);
     }
 
-    public function activeAccount(int $id, Role $role, bool $exclusive = false): bool
+    public function activeAccount(int $id, Role $role, bool $exclusive = false, ?int $districtId = null): bool
     {
         $roles = $role === Role::Admin
             ? [Role::Admin->value, Role::SuperAdmin->value]
             : [$role->value];
 
-        $query = User::query()->whereKey($id)->whereIn('role', $roles)->where('is_active', true);
+        $query = User::query()
+            ->whereKey($id)
+            ->whereIn('role', $roles)
+            ->where('is_active', true)
+            ->when($districtId !== null, fn ($q) => $q->where('district_id', $districtId));
 
         return ($exclusive ? $query->lockForUpdate() : $query->sharedLock())->first(['id']) !== null;
     }

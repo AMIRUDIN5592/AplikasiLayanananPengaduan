@@ -1,6 +1,7 @@
 import { registerComplaintLocation } from './complaint-location';
 import { registerComplaintsDataTable } from './complaints-datatable';
 import { registerDistrictsDataTable } from './districts-datatable';
+import { registerOfficersDataTable } from './officers-datatable';
 import { registerSelect2 } from './select2';
 import { registerUsersDataTable } from './users-datatable';
 
@@ -8,6 +9,7 @@ document.addEventListener('alpine:init', () => {
     registerComplaintLocation();
     registerUsersDataTable();
     registerDistrictsDataTable();
+    registerOfficersDataTable();
     registerComplaintsDataTable();
     registerSelect2();
 }, { once: true });

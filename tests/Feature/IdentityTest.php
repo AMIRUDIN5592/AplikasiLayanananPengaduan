@@ -70,4 +70,25 @@ final class IdentityTest extends MysqlTestCase
                 ->assertOk()->assertSee('Akun Saya')->assertSee($user->username)->assertSee('Keluar');
         }
     }
+
+    public function test_customer_registration_saves_district_and_prefills_complaint_form(): void
+    {
+        $district = $this->district();
+
+        $this->get(route('register'))->assertOk()->assertSee($district->name);
+
+        $this->post(route('register.store'), [
+            'name' => 'Pelanggan Wilayah',
+            'username' => 'pelanggan.wilayah',
+            'district_id' => $district->id,
+            'password' => '123456',
+        ])->assertRedirect(route('login'));
+
+        $customer = User::query()->where('username', 'pelanggan.wilayah')->sole();
+        self::assertSame($district->id, $customer->district_id);
+
+        $this->actingAs($customer);
+        \Livewire\Livewire::test(\App\Modules\Complaints\Presentation\CreateComplaintForm::class)
+            ->assertSet('districtId', (string) $district->id);
+    }
 }

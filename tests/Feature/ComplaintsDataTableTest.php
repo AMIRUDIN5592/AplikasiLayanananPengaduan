@@ -15,8 +15,8 @@ final class ComplaintsDataTableTest extends MysqlTestCase
         $customer = $this->user(Role::Customer);
         $otherCustomer = $this->user(Role::Customer);
         $admin = $this->user(Role::Admin);
-        $officer = $this->user(Role::FieldOfficer);
         $district = $this->district();
+        $officer = $this->user(Role::FieldOfficer, $district->id);
 
         $workflow = app(ComplaintWorkflow::class);
         $reference = $workflow->submitComplaint($customer->id, $district->id, 'Air mati total', 'Jl. Sudirman 5', 'Sejak malam.', (string) Str::uuid());

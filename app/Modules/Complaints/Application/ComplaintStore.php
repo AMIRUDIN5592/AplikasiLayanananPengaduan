@@ -14,7 +14,7 @@ interface ComplaintStore
 {
     public function transaction(Closure $operation): mixed;
 
-    public function activeAccount(int $id, Role $role, bool $exclusive = false): bool;
+    public function activeAccount(int $id, Role $role, bool $exclusive = false, ?int $districtId = null): bool;
 
     public function activeDistrict(int $id): bool;
 

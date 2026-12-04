@@ -36,6 +36,11 @@ final class CreateComplaintForm extends Component
     {
         Gate::authorize('create', Complaint::class);
         $this->submissionToken = (string) Str::uuid();
+
+        $userDistrictId = auth()->user()?->district_id;
+        if ($userDistrictId && District::query()->active()->whereKey($userDistrictId)->exists()) {
+            $this->districtId = (string) $userDistrictId;
+        }
     }
 
     public function save(ComplaintWorkflow $workflow): void

@@ -65,6 +65,7 @@ class Complaint extends Model
             $report?->id,
             $report?->version,
             $report?->reviewed_at !== null,
+            $this->district_id,
         );
     }
 }

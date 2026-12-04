@@ -57,8 +57,8 @@ final readonly class ComplaintWorkflow
         $this->mutate($id, $actorId, Role::Admin, function (ComplaintState $state, DateTimeImmutable $at) use ($actorId, $officerId) {
             $state->requireStage(Stage::Verified);
 
-            if (! $this->store->activeAccount($officerId, Role::FieldOfficer)) {
-                throw new WorkflowConflict('Pilih petugas lapangan yang aktif.', 'officer_id');
+            if (! $this->store->activeAccount($officerId, Role::FieldOfficer, districtId: $state->districtId)) {
+                throw new WorkflowConflict('Pilih petugas lapangan aktif yang sesuai dengan kecamatan pengaduan.', 'officer_id');
             }
 
             $this->store->assign($state->id, $officerId, $actorId, $at);

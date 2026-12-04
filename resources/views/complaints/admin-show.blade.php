@@ -120,7 +120,10 @@
                     @break
                 @case(ComplaintStage::Verified)
                     @if ($officers->isEmpty())
-                        <p class="muted">Belum ada akun petugas lapangan aktif.</p>
+                        <p class="muted">Belum ada akun petugas lapangan aktif untuk wilayah <strong>{{ $complaint->district->name }}</strong>.</p>
+                        <p style="margin-top: 12px;">
+                            <a class="button button--secondary button--full" href="{{ route('admin.officers.index', ['district' => $complaint->district_id]) }}">Tambah / Kelola Petugas</a>
+                        </p>
                     @else
                         <form class="form-flow" action="{{ route('admin.complaints.action', [$complaint->reference, 'tugaskan']) }}" method="POST">
                             @csrf
@@ -128,9 +131,10 @@
                                 $officerOptions = $officers->map(fn ($officer) => [
                                     'value' => (string) $officer->id,
                                     'label' => $officer->name,
-                                    'sub' => '@' . $officer->username,
+                                    'sub' => '@' . $officer->username . ' · ' . $complaint->district->name,
                                 ])->values()->all();
                             @endphp
+                            <p class="muted">Menampilkan petugas lapangan aktif khusus wilayah <strong>{{ $complaint->district->name }}</strong>.</p>
                             <div class="field">
                                 <label for="officer_id">Petugas Lapangan</label>
                                 <x-select2

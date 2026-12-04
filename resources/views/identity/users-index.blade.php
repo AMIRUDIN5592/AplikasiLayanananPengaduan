@@ -140,6 +140,7 @@
                                     <span class="sort-indicator" x-text="sortBy === 'role' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅'"></span>
                                 </button>
                             </th>
+                            <th scope="col">Wilayah Kecamatan</th>
                             <th scope="col">
                                 <button type="button" class="sort-btn" @click="sort('is_active')" :class="{ 'is-sorted': sortBy === 'is_active' }">
                                     <span>Status</span>
@@ -158,7 +159,7 @@
                     <tbody>
                         <template x-if="!loading && rows.length === 0">
                             <tr>
-                                <td colspan="5" class="datatable-empty-cell">
+                                <td colspan="6" class="datatable-empty-cell">
                                     Tidak ada pengguna yang cocok dengan pencarian atau filter Anda.
                                 </td>
                             </tr>
@@ -179,6 +180,16 @@
                                 </td>
                                 <td>
                                     <span class="role-badge" :class="'role-badge--' + row.role" x-text="row.role_label"></span>
+                                </td>
+                                <td>
+                                    <template x-if="row.district_name">
+                                        <a class="district-chip district-chip--link" :href="row.district_edit_url" title="Buka master kecamatan">
+                                            <x-icon name="pin" :size="14" /><span x-text="row.district_name"></span>
+                                        </a>
+                                    </template>
+                                    <template x-if="!row.district_name">
+                                        <span class="muted">—</span>
+                                    </template>
                                 </td>
                                 <td>
                                     <span class="status" :class="row.is_active ? 'status--completed' : 'status--inactive'">
@@ -220,7 +231,7 @@
                             <a class="report-row" :href="row.edit_url">
                                 <div class="report-row-main">
                                     <span class="report-row-title" x-text="row.name"></span>
-                                    <span class="report-row-meta" x-text="'@' + row.username + ' · ' + row.role_label"></span>
+                                    <span class="report-row-meta" x-text="'@' + row.username + ' · ' + row.role_label + (row.district_name ? ' · ' + row.district_name : '')"></span>
                                 </div>
                                 <div class="report-row-side">
                                     <span class="status" :class="row.is_active ? 'status--completed' : 'status--inactive'">

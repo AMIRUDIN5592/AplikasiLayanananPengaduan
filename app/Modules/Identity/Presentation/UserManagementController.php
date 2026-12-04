@@ -3,6 +3,7 @@
 namespace App\Modules\Identity\Presentation;
 
 use App\Models\User;
+use App\Modules\Districts\Infrastructure\District;
 use App\Modules\Identity\Domain\Role;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -62,11 +63,12 @@ final class UserManagementController
         $recordsFiltered = (clone $filteredQuery)->count();
 
         $rows = $filteredQuery
+            ->with('district:id,code,name')
             ->orderBy($sortBy, $sortDir)
             ->orderByDesc('id')
             ->offset($start)
             ->limit($length)
-            ->get(['id', 'name', 'username', 'role', 'is_active', 'created_at']);
+            ->get(['id', 'name', 'username', 'role', 'district_id', 'is_active', 'created_at']);
 
         $currentUser = $request->user();
         $counts = User::query()
@@ -86,6 +88,10 @@ final class UserManagementController
                 'initial' => mb_strtoupper(mb_substr($managedUser->name, 0, 1)),
                 'role' => $managedUser->role->value,
                 'role_label' => $managedUser->role->label(),
+                'district_id' => $managedUser->district_id,
+                'district_name' => $managedUser->district?->name,
+                'district_code' => $managedUser->district?->code,
+                'district_edit_url' => $managedUser->district_id ? route('admin.districts.edit', $managedUser->district_id) : null,
                 'is_active' => $managedUser->is_active,
                 'is_self' => $currentUser->is($managedUser),
                 'created_at' => $managedUser->created_at ? $managedUser->created_at->translatedFormat('d M Y') : '—',
@@ -100,6 +106,7 @@ final class UserManagementController
         return view('identity.users-form', [
             'managedUser' => null,
             'roles' => Role::cases(),
+            'districts' => District::query()->orderBy('name')->get(['id', 'code', 'name', 'is_active']),
         ]);
     }
 
@@ -110,15 +117,21 @@ final class UserManagementController
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'username' => ['required', 'string', 'min:3', 'max:32', 'regex:/\A[a-z0-9._-]+\z/', 'unique:users,username'],
             'role' => ['required', Rule::enum(Role::class)],
+            'district_id' => ['nullable', 'required_if:role,'.Role::FieldOfficer->value, 'integer', Rule::exists('districts', 'id')],
             'password' => ['required', 'string', 'min:6', 'max:128'],
             'is_active' => ['nullable', 'boolean'],
+        ], [
+            'district_id.required_if' => 'Pilih kecamatan wilayah tugas untuk Petugas Lapangan.',
         ]);
+
+        $role = Role::from($data['role']);
 
         try {
             User::create([
                 'name' => trim($data['name']),
                 'username' => $data['username'],
-                'role' => Role::from($data['role']),
+                'role' => $role,
+                'district_id' => ! empty($data['district_id']) ? (int) $data['district_id'] : null,
                 'password' => $data['password'],
                 'is_active' => $request->boolean('is_active', true),
             ]);
@@ -134,6 +147,7 @@ final class UserManagementController
         return view('identity.users-form', [
             'managedUser' => $user,
             'roles' => Role::cases(),
+            'districts' => District::query()->orderBy('name')->get(['id', 'code', 'name', 'is_active']),
         ]);
     }
 
@@ -144,8 +158,11 @@ final class UserManagementController
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'username' => ['required', 'string', 'min:3', 'max:32', 'regex:/\A[a-z0-9._-]+\z/', Rule::unique('users', 'username')->ignore($user->id)],
             'role' => ['required', Rule::enum(Role::class)],
+            'district_id' => ['nullable', 'required_if:role,'.Role::FieldOfficer->value, 'integer', Rule::exists('districts', 'id')],
             'password' => ['nullable', 'string', 'min:6', 'max:128'],
             'is_active' => ['nullable', 'boolean'],
+        ], [
+            'district_id.required_if' => 'Pilih kecamatan wilayah tugas untuk Petugas Lapangan.',
         ]);
 
         $newRole = Role::from($data['role']);
@@ -163,6 +180,7 @@ final class UserManagementController
             'name' => trim($data['name']),
             'username' => $data['username'],
             'role' => $newRole,
+            'district_id' => ! empty($data['district_id']) ? (int) $data['district_id'] : null,
             'is_active' => $isActive,
         ];
 

@@ -24,12 +24,14 @@
                 ['Menunggu', 'Perlu Tindakan', 'history', route('admin.complaints.index', ['status' => 'waiting']), $adminStatus === 'waiting'],
                 ['Diproses', 'Sedang Diproses', 'target', route('admin.complaints.index', ['status' => 'in_progress']), $adminStatus === 'in_progress'],
                 ['Wilayah', 'Master Kecamatan', 'pin', route('admin.districts.index'), request()->routeIs('admin.districts.*')],
+                ['Petugas', 'Master Petugas', 'wrench', route('admin.officers.index'), request()->routeIs('admin.officers.*')],
             ],
             Role::SuperAdmin => [
                 ['Antrean', 'Antrean Pengaduan', 'list', route('admin.complaints.index'), request()->routeIs('admin.complaints.*') && !in_array($adminStatus, ['waiting', 'in_progress'], true)],
                 ['Menunggu', 'Perlu Tindakan', 'history', route('admin.complaints.index', ['status' => 'waiting']), $adminStatus === 'waiting'],
                 ['Diproses', 'Sedang Diproses', 'target', route('admin.complaints.index', ['status' => 'in_progress']), $adminStatus === 'in_progress'],
                 ['Wilayah', 'Master Kecamatan', 'pin', route('admin.districts.index'), request()->routeIs('admin.districts.*')],
+                ['Petugas', 'Master Petugas', 'wrench', route('admin.officers.index'), request()->routeIs('admin.officers.*')],
                 ['Pengguna', 'Manajemen Pengguna', 'users', route('superadmin.users.index'), request()->routeIs('superadmin.users.*')],
             ],
         };

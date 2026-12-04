@@ -2,32 +2,66 @@
 
 @section('title', $managedUser ? 'Ubah Pengguna' : 'Tambah Pengguna')
 @section('content')
-    @php($isEdit = $managedUser !== null)
-    @php($isSelf = $isEdit && auth()->user()->is($managedUser))
+    @php
+        $isEdit = $managedUser !== null;
+        $isSelf = $isEdit && auth()->user()->is($managedUser);
+        $selectedRole = old('role', $managedUser?->role->value ?? 'customer');
+        $selectedDistrict = (string) old('district_id', $managedUser?->district_id ?? '');
+        $districtOptions = $districts->map(fn ($item) => [
+            'value' => (string) $item->id,
+            'label' => $item->name . ($item->is_active ? '' : ' (nonaktif)'),
+            'sub' => $item->code,
+        ])->values()->all();
+    @endphp
 
     <a class="back-link" href="{{ route('superadmin.users.index') }}"><x-icon name="back" :size="18" />Manajemen Pengguna</a>
     <header class="page-hero">
         <div class="page-hero-copy">
             <span class="hero-eyebrow">Akses Super Admin</span>
             <h1>{{ $isEdit ? 'Ubah Pengguna' : 'Tambah Pengguna Baru' }}</h1>
-            <p>{{ $isEdit ? 'Perbarui profil, peran akses, password, atau status aktif pengguna.' : 'Buat akun baru untuk Super Admin, Admin, Petugas Lapangan, atau Pelanggan.' }}</p>
+            <p>{{ $isEdit ? 'Perbarui profil, peran akses, wilayah tugas petugas, password, atau status aktif pengguna.' : 'Buat akun baru untuk Super Admin, Admin, Petugas Lapangan, atau Pelanggan.' }}</p>
         </div>
     </header>
 
     <div class="form-layout-grid">
         <section class="section-panel" aria-label="Form pengguna">
-            <form method="POST" action="{{ $isEdit ? route('superadmin.users.update', $managedUser) : route('superadmin.users.store') }}" class="form-flow" novalidate>
+            <form
+                method="POST"
+                action="{{ $isEdit ? route('superadmin.users.update', $managedUser) : route('superadmin.users.store') }}"
+                class="form-flow"
+                x-data="{ role: @js($selectedRole) }"
+                novalidate
+            >
                 @csrf
                 @if ($isEdit) @method('PUT') @endif
 
                 <x-field name="name" label="Nama lengkap" :value="old('name', $managedUser?->name)" maxlength="100" required />
                 <x-field name="username" label="Username" :value="old('username', $managedUser?->username)" hint="Gunakan huruf kecil, angka, titik, garis bawah, atau tanda hubung (3–32 karakter)." autocapitalize="none" spellcheck="false" maxlength="32" required />
 
-                <x-field type="select" name="role" label="Peran akses" required>
-                    @foreach ($roles as $option)
-                        <option value="{{ $option->value }}" @selected(old('role', $managedUser?->role->value ?? 'customer') === $option->value)>{{ $option->label() }}</option>
-                    @endforeach
-                </x-field>
+                <div class="field">
+                    <label for="role">Peran akses</label>
+                    <select class="control" id="role" name="role" x-model="role" @if ($errors->has('role')) aria-invalid="true" @endif required>
+                        @foreach ($roles as $option)
+                            <option value="{{ $option->value }}" @selected($selectedRole === $option->value)>{{ $option->label() }}</option>
+                        @endforeach
+                    </select>
+                    @error('role')<p class="field-error" role="alert">{{ $message }}</p>@enderror
+                </div>
+
+                <div class="field">
+                    <label for="district_id" x-text="role === 'field_officer' ? 'Wilayah Kecamatan Petugas (Wajib)' : 'Kecamatan'">Kecamatan</label>
+                    <x-select2
+                        id="district_id"
+                        name="district_id"
+                        :options="$districtOptions"
+                        :value="$selectedDistrict"
+                        placeholder="Pilih kecamatan"
+                        search-placeholder="Cari nama atau kode kecamatan…"
+                        :invalid="$errors->has('district_id')"
+                    />
+                    <p class="field-hint" x-text="role === 'field_officer' ? 'Wajib diisi. Petugas lapangan hanya dapat ditugaskan pada pengaduan di kecamatan ini.' : 'Pilih kecamatan domisili/wilayah pengguna (otomatis terisi saat pelanggan membuat pengaduan).'"></p>
+                    @error('district_id')<p class="field-error" role="alert">{{ $message }}</p>@enderror
+                </div>
 
                 <x-field
                     type="password"
@@ -66,15 +100,15 @@
             <dl class="details-list">
                 <div>
                     <dt>Super Admin</dt>
-                    <dd class="muted">Memiliki akses penuh ke antrean pengaduan sekaligus menu Manajemen Pengguna.</dd>
+                    <dd class="muted">Memiliki akses penuh ke antrean pengaduan, Master Kecamatan, dan Manajemen Pengguna.</dd>
                 </div>
                 <div>
                     <dt>Admin</dt>
-                    <dd class="muted">Memverifikasi pengaduan masuk, menugaskan petugas lapangan, dan menyelesaikan laporan.</dd>
+                    <dd class="muted">Memverifikasi pengaduan masuk, menugaskan petugas sesuai kecamatan, dan mengelola Master Kecamatan.</dd>
                 </div>
                 <div>
                     <dt>Petugas Lapangan</dt>
-                    <dd class="muted">Menerima penugasan gangguan air dan mengirimkan laporan tindakan lapangan.</dd>
+                    <dd class="muted">Terikat pada satu kecamatan tugas. Menerima delegasi, memulai penanganan, mengisi hasil, dan menyelesaikan tugas.</dd>
                 </div>
                 <div>
                     <dt>Pelanggan</dt>

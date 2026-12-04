@@ -174,7 +174,13 @@ final class ComplaintController
 
         $stage = $complaint->workflowState()->stage();
         $officers = $stage === ComplaintStage::Verified
-            ? User::query()->where('role', Role::FieldOfficer->value)->where('is_active', true)->orderBy('name')->get(['id', 'name', 'username'])
+            ? User::query()
+                ->where('role', Role::FieldOfficer->value)
+                ->where('is_active', true)
+                ->where('district_id', $complaint->district_id)
+                ->with('district:id,name')
+                ->orderBy('name')
+                ->get(['id', 'name', 'username', 'district_id'])
             : collect();
 
         return view('complaints.admin-show', compact('complaint', 'stage', 'officers'));
