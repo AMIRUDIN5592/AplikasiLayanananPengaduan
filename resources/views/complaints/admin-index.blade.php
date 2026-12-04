@@ -183,6 +183,9 @@
                                 <td class="table-date" x-text="row.created_at"></td>
                                 <td>
                                     <div class="table-actions">
+                                        <button type="button" class="button button--secondary button--sm" @click="openProgress(row)">
+                                            <x-icon name="history" :size="15" />View Progress
+                                        </button>
                                         <a class="button button--sm" :class="row.is_primary_action ? 'button--primary' : 'button--secondary'" :href="row.show_url" x-text="row.action_label"></a>
                                     </div>
                                 </td>
@@ -198,7 +201,7 @@
                 </template>
                 <ul class="report-list">
                     <template x-for="row in rows" :key="'am-' + row.id">
-                        <li>
+                        <li class="report-card-mobile">
                             <a class="report-row" :href="row.show_url">
                                 <div class="report-row-main">
                                     <span class="report-row-title" x-text="row.disturbance_type"></span>
@@ -214,6 +217,12 @@
                                 </div>
                                 <x-icon class="report-row-arrow" name="chevron" :size="18" />
                             </a>
+                            <div class="report-mobile-actions">
+                                <button type="button" class="button button--secondary button--sm" @click="openProgress(row)">
+                                    <x-icon name="history" :size="15" />View Progress
+                                </button>
+                                <a class="button button--sm" :class="row.is_primary_action ? 'button--primary' : 'button--secondary'" :href="row.show_url" x-text="row.action_label"></a>
+                            </div>
                         </li>
                     </template>
                 </ul>
@@ -233,5 +242,146 @@
                 </nav>
             </div>
         </section>
+
+        <div
+            class="progress-drawer-backdrop"
+            x-show="progressOpen"
+            x-cloak
+            @click.self="closeProgress()"
+            @keydown.escape.window="if (progressOpen) closeProgress()"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="progress-drawer-title"
+        >
+            <aside class="progress-drawer">
+                <header class="progress-drawer-header">
+                    <div class="progress-drawer-head-top">
+                        <span class="hero-eyebrow">Timeline Progress</span>
+                        <button type="button" class="progress-drawer-close" @click="closeProgress()" aria-label="Tutup">&times;</button>
+                    </div>
+                    <h2 id="progress-drawer-title" x-text="progressData?.disturbance_type || 'Progress Pengaduan'"></h2>
+                    <div class="progress-drawer-meta">
+                        <span class="table-sub" x-text="progressData?.reference"></span>
+                        <span class="status" :class="'status--' + (progressData?.status || 'waiting')">
+                            <span aria-hidden="true"></span>
+                            <span x-text="progressData?.status_label || ''"></span>
+                        </span>
+                    </div>
+                    <div class="progress-meter" x-show="progressData">
+                        <div class="progress-meter-labels">
+                            <span x-text="progressData?.stage_label || 'Memuat…'"></span>
+                            <strong x-text="(progressData?.progress_percent ?? 0) + '%'"></strong>
+                        </div>
+                        <div class="progress-meter-track">
+                            <div class="progress-meter-fill" :style="`width: ${progressData?.progress_percent ?? 0}%`"></div>
+                        </div>
+                    </div>
+                </header>
+
+                <div class="progress-drawer-body">
+                    <template x-if="progressLoading">
+                        <div class="progress-loading">
+                            <div class="datatable-progress"></div>
+                            <p class="muted">Mengambil timeline lengkap dari server…</p>
+                        </div>
+                    </template>
+
+                    <template x-if="progressError">
+                        <div class="message message--notice" role="alert" x-text="progressError"></div>
+                    </template>
+
+                    <template x-if="!progressLoading && !progressError && progressData">
+                        <div class="progress-sections">
+                            <dl class="progress-info-grid">
+                                <div class="progress-info-tile">
+                                    <dt>Pelapor</dt>
+                                    <dd x-text="progressData.customer_name || '—'"></dd>
+                                </div>
+                                <div class="progress-info-tile">
+                                    <dt>Kecamatan</dt>
+                                    <dd x-text="progressData.district_name || '—'"></dd>
+                                </div>
+                                <div class="progress-info-tile">
+                                    <dt>Petugas Lapangan</dt>
+                                    <dd x-text="progressData.officer ? progressData.officer.name : 'Belum ditugaskan'"></dd>
+                                </div>
+                                <div class="progress-info-tile">
+                                    <dt>Lokasi</dt>
+                                    <dd x-text="progressData.location || '—'"></dd>
+                                </div>
+                            </dl>
+
+                            <section class="progress-block">
+                                <h3>Tahapan Alur</h3>
+                                <ol class="progress-milestones">
+                                    <template x-for="m in progressData.milestones" :key="m.step">
+                                        <li class="progress-milestone" :class="'is-' + m.state">
+                                            <span class="progress-milestone-badge" x-text="m.state === 'done' ? '✓' : m.step"></span>
+                                            <div>
+                                                <strong x-text="m.title"></strong>
+                                                <span x-text="m.description"></span>
+                                            </div>
+                                        </li>
+                                    </template>
+                                </ol>
+                            </section>
+
+                            <template x-if="progressData.report">
+                                <section class="progress-block progress-report-card">
+                                    <div class="progress-report-head">
+                                        <h3>Hasil Penanganan Petugas</h3>
+                                        <span class="self-tag" x-text="'Versi ' + progressData.report.version"></span>
+                                    </div>
+                                    <dl class="progress-report-dl">
+                                        <div>
+                                            <dt>Tindakan</dt>
+                                            <dd class="multiline" x-text="progressData.report.action_taken"></dd>
+                                        </div>
+                                        <div>
+                                            <dt>Hasil</dt>
+                                            <dd class="multiline" x-text="progressData.report.result"></dd>
+                                        </div>
+                                    </dl>
+                                </section>
+                            </template>
+
+                            <section class="progress-block">
+                                <h3>Timeline Lengkap (<span x-text="progressData.events.length"></span> Aktivitas)</h3>
+                                <ol class="rich-timeline">
+                                    <template x-for="ev in progressData.events" :key="ev.id">
+                                        <li class="rich-timeline-item" :class="{ 'is-latest': ev.is_latest }">
+                                            <span class="rich-timeline-dot" aria-hidden="true"></span>
+                                            <div class="rich-timeline-card">
+                                                <div class="rich-timeline-top">
+                                                    <strong x-text="ev.title"></strong>
+                                                    <time x-text="ev.occurred_at"></time>
+                                                </div>
+                                                <div class="rich-timeline-meta">
+                                                    <span>Oleh <strong x-text="ev.actor_name"></strong></span>
+                                                    <template x-if="ev.from_status && ev.to_status">
+                                                        <span class="rich-transition-pill" x-text="`${ev.from_status} → ${ev.to_status}`"></span>
+                                                    </template>
+                                                    <template x-if="!ev.from_status && ev.to_status">
+                                                        <span class="rich-transition-pill" x-text="`Status: ${ev.to_status}`"></span>
+                                                    </template>
+                                                    <template x-if="ev.report_version">
+                                                        <span class="self-tag" x-text="'Laporan v' + ev.report_version"></span>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </li>
+                                    </template>
+                                </ol>
+                            </section>
+                        </div>
+                    </template>
+                </div>
+
+                <footer class="progress-drawer-footer">
+                    <button type="button" class="button button--secondary" @click="closeProgress()">Tutup</button>
+                    <a class="button button--primary" :href="progressData?.show_url || '#'">Buka Detail &amp; Aksi</a>
+                </footer>
+            </aside>
+        </div>
     </div>
 @endsection

@@ -41,7 +41,7 @@
                     <span class="stat-icon stat-icon--waiting"><x-icon name="clock" :size="18" /></span>
                 </div>
                 <strong class="stat-value" x-text="summary.waiting">{{ $summary['waiting'] }}</strong>
-                <span class="stat-hint">Menunggu proses admin</span>
+                <span class="stat-hint">Siap dimulai oleh Anda</span>
             </article>
             <article class="stat-card">
                 <div class="stat-card-top">
@@ -135,7 +135,12 @@
                                 <td class="table-date" x-text="row.assigned_at"></td>
                                 <td>
                                     <div class="table-actions">
-                                        <a class="button button--sm" :class="row.status === 'in_progress' ? 'button--primary' : 'button--secondary'" :href="row.show_url" x-text="row.status === 'in_progress' ? 'Isi Hasil' : 'Detail'"></a>
+                                        <a
+                                            class="button button--sm"
+                                            :class="row.status !== 'completed' ? 'button--primary' : 'button--secondary'"
+                                            :href="row.show_url"
+                                            x-text="row.status === 'waiting' ? 'Mulai Tugas' : (row.status === 'in_progress' ? 'Isi Hasil' : 'Detail')"
+                                        ></a>
                                     </div>
                                 </td>
                             </tr>

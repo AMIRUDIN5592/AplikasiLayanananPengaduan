@@ -18,6 +18,64 @@ export function registerComplaintsDataTable() {
         summary: config.initialPayload?.summary ?? {},
         searchTimer: null,
         controller: null,
+        progressOpen: false,
+        progressLoading: false,
+        progressError: '',
+        progressData: null,
+        progressController: null,
+
+        async openProgress(row) {
+            if (!row?.progress_url) return;
+            if (this.progressController) {
+                this.progressController.abort();
+            }
+            this.progressController = new AbortController();
+            this.progressOpen = true;
+            this.progressLoading = true;
+            this.progressError = '';
+            this.progressData = {
+                reference: row.reference,
+                disturbance_type: row.disturbance_type,
+                district_name: row.district_name,
+                status: row.status,
+                status_label: row.status_label,
+                stage_label: row.stage_label,
+                progress_percent: 0,
+                show_url: row.show_url,
+                milestones: [],
+                events: [],
+            };
+
+            try {
+                const response = await fetch(row.progress_url, {
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    signal: this.progressController.signal,
+                });
+
+                if (response.status === 401 || response.status === 419) {
+                    window.location.href = '/masuk';
+                    return;
+                }
+                if (!response.ok) {
+                    throw new Error('Gagal memuat timeline progress.');
+                }
+
+                this.progressData = await response.json();
+            } catch (err) {
+                if (err.name !== 'AbortError') {
+                    this.progressError = 'Gagal memuat riwayat progress. Silakan coba lagi.';
+                }
+            } finally {
+                this.progressLoading = false;
+            }
+        },
+
+        closeProgress() {
+            this.progressOpen = false;
+            if (this.progressController) {
+                this.progressController.abort();
+            }
+        },
 
         get totalPages() {
             return Math.max(1, Math.ceil(this.recordsFiltered / this.length));

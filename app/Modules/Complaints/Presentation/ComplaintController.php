@@ -73,6 +73,98 @@ final class ComplaintController
         return response()->json($this->buildAdminPayload($request));
     }
 
+    public function adminProgress(string $reference): JsonResponse
+    {
+        $complaint = Complaint::query()->where('reference', $reference)
+            ->with(['district:id,name', 'customer:id,name,username', 'assignment.officer:id,name,username', 'assignment.report', 'events.actor:id,name'])
+            ->firstOrFail();
+        Gate::authorize('view', $complaint);
+
+        $stage = $complaint->workflowState()->stage();
+        $stageRank = match ($stage) {
+            ComplaintStage::New => 1,
+            ComplaintStage::Verified => 2,
+            ComplaintStage::Assigned => 3,
+            ComplaintStage::InProgress => 4,
+            ComplaintStage::AwaitingReview => 5,
+            ComplaintStage::Reviewed => 6,
+            ComplaintStage::Completed => 7,
+        };
+        $progressPercent = match ($stage) {
+            ComplaintStage::New => 10,
+            ComplaintStage::Verified => 28,
+            ComplaintStage::Assigned => 45,
+            ComplaintStage::InProgress => 62,
+            ComplaintStage::AwaitingReview => 78,
+            ComplaintStage::Reviewed => 90,
+            ComplaintStage::Completed => 100,
+        };
+
+        $milestoneDefs = [
+            [1, 'Verifikasi', 'Pemeriksaan awal laporan'],
+            [2, 'Penugasan', 'Penunjukan petugas lapangan'],
+            [3, 'Diproses', 'Penanganan di lapangan'],
+            [5, 'Periksa Hasil', 'Review hasil pekerjaan'],
+            [6, 'Selesai', 'Pengaduan ditutup'],
+        ];
+
+        $milestones = array_map(function (array $item, int $index) use ($stageRank): array {
+            [$rank, $title, $desc] = $item;
+            $isDone = $stageRank > $rank || $stageRank === 7;
+            $isCurrent = ! $isDone && ($stageRank === $rank || ($rank === 3 && $stageRank === 4));
+
+            return [
+                'step' => $index + 1,
+                'title' => $title,
+                'description' => $desc,
+                'state' => $isDone ? 'done' : ($isCurrent ? 'current' : 'pending'),
+            ];
+        }, $milestoneDefs, array_keys($milestoneDefs));
+
+        $events = $complaint->events->values();
+        $lastIdx = $events->count() - 1;
+        $report = $complaint->assignment?->report;
+
+        return response()->json([
+            'reference' => $complaint->reference,
+            'disturbance_type' => $complaint->disturbance_type,
+            'district_name' => $complaint->district->name,
+            'location' => $complaint->location,
+            'customer_name' => $complaint->customer->name,
+            'customer_username' => $complaint->customer->username,
+            'status' => $complaint->status->value,
+            'status_label' => $complaint->status->label(),
+            'stage_label' => $stage->label(),
+            'progress_percent' => $progressPercent,
+            'created_at' => $this->formatDateTime($complaint->created_at),
+            'completed_at' => $this->formatDateTime($complaint->completed_at),
+            'show_url' => route('admin.complaints.show', $complaint->reference),
+            'officer' => $complaint->assignment ? [
+                'name' => $complaint->assignment->officer->name,
+                'username' => $complaint->assignment->officer->username,
+                'assigned_at' => $this->formatDateTime($complaint->assignment->assigned_at),
+            ] : null,
+            'report' => $report ? [
+                'version' => $report->version,
+                'action_taken' => $report->action_taken,
+                'result' => $report->result,
+                'updated_at' => $this->formatDateTime($report->updated_at),
+                'reviewed_at' => $report->reviewed_at ? $this->formatDateTime($report->reviewed_at) : null,
+            ] : null,
+            'milestones' => $milestones,
+            'events' => $events->map(fn ($event, int $idx): array => [
+                'id' => $event->id,
+                'title' => $event->event_type->label(),
+                'occurred_at' => $this->formatDateTime($event->occurred_at),
+                'actor_name' => $event->actor?->name ?? 'Sistem',
+                'from_status' => $event->from_status?->label(),
+                'to_status' => $event->to_status?->label(),
+                'report_version' => $event->report_version,
+                'is_latest' => $idx === $lastIdx,
+            ])->all(),
+        ]);
+    }
+
     public function adminShow(string $reference): View
     {
         $complaint = Complaint::query()->where('reference', $reference)
@@ -265,6 +357,7 @@ final class ComplaintController
                     'officer_name' => $complaint->assignment?->officer?->name ?? '—',
                     'created_at' => $this->formatDate($complaint->created_at),
                     'show_url' => route('admin.complaints.show', $complaint->reference),
+                    'progress_url' => route('admin.complaints.progress', $complaint->reference),
                     'action_label' => $actionLabel,
                     'is_primary_action' => in_array($stage, [
                         ComplaintStage::New,
@@ -357,5 +450,14 @@ final class ComplaintController
         }
 
         return $value->copy()->timezone(config('app.service_timezone', 'Asia/Jakarta'))->translatedFormat('d M Y');
+    }
+
+    private function formatDateTime($value): string
+    {
+        if (! $value) {
+            return '—';
+        }
+
+        return $value->copy()->timezone(config('app.service_timezone', 'Asia/Jakarta'))->translatedFormat('d M Y, H:i');
     }
 }

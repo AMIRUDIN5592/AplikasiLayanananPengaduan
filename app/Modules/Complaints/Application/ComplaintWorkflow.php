@@ -80,6 +80,20 @@ final readonly class ComplaintWorkflow
         });
     }
 
+    public function startProcessingByOfficer(int $id, int $actorId): void
+    {
+        $this->mutate($id, $actorId, Role::FieldOfficer, function (ComplaintState $state, DateTimeImmutable $at) use ($actorId) {
+            $state->requireStage(Stage::Assigned);
+
+            if (! $state->verified) {
+                throw new WorkflowConflict('Pengaduan harus diverifikasi terlebih dahulu sebelum diproses.');
+            }
+
+            $this->store->setStatus($state->id, Status::InProgress, $at);
+            $this->store->appendEvent($state->id, $actorId, Event::Started, $at, Status::Waiting, Status::InProgress);
+        });
+    }
+
     public function submitHandlingResult(int $id, int $actorId, string $action, string $result): void
     {
         $this->mutate($id, $actorId, Role::FieldOfficer, function (ComplaintState $state, DateTimeImmutable $at) use ($actorId, $action, $result) {
@@ -113,6 +127,18 @@ final readonly class ComplaintWorkflow
     {
         $this->mutate($id, $actorId, Role::Admin, function (ComplaintState $state, DateTimeImmutable $at) use ($actorId) {
             $state->requireStage(Stage::Reviewed);
+            $this->store->setStatus($state->id, Status::Completed, $at);
+            $this->store->appendEvent($state->id, $actorId, Event::Completed, $at, Status::InProgress, Status::Completed);
+        });
+    }
+
+    public function completeByOfficer(int $id, int $actorId): void
+    {
+        $this->mutate($id, $actorId, Role::FieldOfficer, function (ComplaintState $state, DateTimeImmutable $at) use ($actorId) {
+            if (! in_array($state->stage(), [Stage::AwaitingReview, Stage::Reviewed], true)) {
+                throw new WorkflowConflict('Simpan hasil penanganan terlebih dahulu sebelum menandai selesai.');
+            }
+
             $this->store->setStatus($state->id, Status::Completed, $at);
             $this->store->appendEvent($state->id, $actorId, Event::Completed, $at, Status::InProgress, Status::Completed);
         });

@@ -152,7 +152,7 @@
                     @if ($complaint->assignment->officer->is_active)
                         <form class="form-flow" action="{{ route('admin.complaints.action', [$complaint->reference, 'mulai']) }}" method="POST">
                             @csrf
-                            <p class="muted">Ubah status pengaduan menjadi <strong>Diproses</strong> agar petugas lapangan dapat mulai mengisi laporan hasil penanganan.</p>
+                            <p class="muted">Tugas telah didelegasikan. Petugas lapangan dapat langsung memulai penanganan, atau Anda dapat mengubah statusnya menjadi <strong>Diproses</strong> di sini.</p>
                             <button class="button button--primary button--full" type="submit">Ubah Status ke Diproses</button>
                         </form>
                     @else

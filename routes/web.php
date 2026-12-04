@@ -2,6 +2,7 @@
 
 use App\Modules\Complaints\Presentation\AdminActionsController;
 use App\Modules\Complaints\Presentation\ComplaintController;
+use App\Modules\Complaints\Presentation\OfficerActionsController;
 use App\Modules\Districts\Presentation\DistrictController;
 use App\Modules\Identity\Presentation\AuthController;
 use App\Modules\Identity\Presentation\UserManagementController;
@@ -31,6 +32,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('role:admin,super_admin')->prefix('admin/pengaduan')->name('admin.complaints.')->group(function () {
         Route::get('/', [ComplaintController::class, 'adminIndex'])->name('index');
         Route::get('data', [ComplaintController::class, 'adminData'])->name('data');
+        Route::get('{reference}/progress', [ComplaintController::class, 'adminProgress'])->whereUlid('reference')->name('progress');
         Route::get('{reference}', [ComplaintController::class, 'adminShow'])->whereUlid('reference')->name('show');
         Route::post('{complaint:reference}/{action}', AdminActionsController::class)
             ->whereUlid('complaint')->whereIn('action', ['verifikasi', 'tugaskan', 'mulai', 'periksa', 'selesaikan'])->name('action');
@@ -60,5 +62,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/', [ComplaintController::class, 'officerIndex'])->name('index');
         Route::get('data', [ComplaintController::class, 'officerData'])->name('data');
         Route::get('{reference}', [ComplaintController::class, 'officerShow'])->whereUlid('reference')->name('show');
+        Route::post('{complaint:reference}/{action}', OfficerActionsController::class)
+            ->whereUlid('complaint')->whereIn('action', ['mulai', 'selesaikan'])->name('action');
     });
 });

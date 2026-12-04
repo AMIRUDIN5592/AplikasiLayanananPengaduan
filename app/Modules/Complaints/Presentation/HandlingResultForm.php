@@ -57,7 +57,7 @@ final class HandlingResultForm extends Component
             return;
         }
 
-        session()->flash('success', 'Hasil penanganan tersimpan dan menunggu pemeriksaan admin.');
+        session()->flash('success', 'Hasil penanganan tersimpan. Anda dapat menandai tugas selesai atau menunggu pemeriksaan admin.');
         $this->redirectRoute('officer.tasks.show', ['reference' => $this->reference]);
     }
 

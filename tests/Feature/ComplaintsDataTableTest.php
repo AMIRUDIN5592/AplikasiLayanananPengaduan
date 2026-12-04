@@ -38,11 +38,24 @@ final class ComplaintsDataTableTest extends MysqlTestCase
             ->assertOk()
             ->assertJsonPath('draw', 2)
             ->assertJsonPath('recordsFiltered', 1)
-            ->assertJsonPath('data.0.action_label', 'Verifikasi');
+            ->assertJsonPath('data.0.action_label', 'Verifikasi')
+            ->assertJsonPath('data.0.progress_url', route('admin.complaints.progress', $reference));
 
         $workflow->verifyComplaint($complaint->id, $admin->id);
         $workflow->assignOfficer($complaint->id, $admin->id, $officer->id);
         $workflow->startProcessing($complaint->id, $admin->id);
+
+        $this->actingAs($admin)
+            ->getJson(route('admin.complaints.progress', $reference))
+            ->assertOk()
+            ->assertJsonPath('reference', $reference)
+            ->assertJsonPath('progress_percent', 62)
+            ->assertJsonCount(5, 'milestones')
+            ->assertJsonCount(4, 'events');
+
+        $this->actingAs($customer)
+            ->getJson(route('admin.complaints.progress', $reference))
+            ->assertForbidden();
 
         $this->actingAs($officer)
             ->getJson(route('officer.tasks.data', ['tab' => 'aktif', 'search' => 'Sudirman']))
